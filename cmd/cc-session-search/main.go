@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/cli"
+	"github.com/suise-dev/cc-session-search/internal/cli"
 )
 
 func main() {

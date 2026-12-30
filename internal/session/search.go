@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/redact"
+	"github.com/suise-dev/cc-session-search/internal/redact"
 )
 
 // snippetRadius は一致箇所の前後に表示する文字数。

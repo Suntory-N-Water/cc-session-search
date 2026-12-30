@@ -1,3 +1,3 @@
-module github.com/Suntory-N-Water/cc-session-search
+module github.com/suise-dev/cc-session-search
 
 go 1.27.5

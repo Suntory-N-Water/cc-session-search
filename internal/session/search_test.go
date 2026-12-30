@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/session"
+	"github.com/suise-dev/cc-session-search/internal/session"
 )
 
 // writeLog はroot以下に、linesを1行ずつ書いたログを作る。

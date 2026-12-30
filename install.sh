@@ -7,7 +7,7 @@
 set -eu
 
 BINARY="cc-session-search"
-RELEASES_URL="https://github.com/Suntory-N-Water/cc-session-search/releases"
+RELEASES_URL="https://github.com/suise-dev/cc-session-search/releases"
 
 fail() {
   echo "error: $*" >&2

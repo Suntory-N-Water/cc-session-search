@@ -3,7 +3,7 @@ package session_test
 import (
 	"testing"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/session"
+	"github.com/suise-dev/cc-session-search/internal/session"
 )
 
 func TestShow_前後の件数を指定したとき_発言を記録された順に秘密情報を伏せて返すこと(t *testing.T) {
