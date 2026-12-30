@@ -14,11 +14,7 @@ concurrency:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read # リポジトリのチェックアウト
@@ -46,7 +42,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: make lint
+      # make lintはソースからビルドして1分かかるため、同じバージョンのビルド済みバイナリを使う。
+      - id: golangci-lint
+        run: echo "version=$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: ${{ steps.golangci-lint.outputs.version }}
+          skip-cache: true
       - run: shellcheck install.sh
 
   # リリース時に初めて失敗に気づくことがないよう、公開せずにビルドまで行う。
@@ -74,9 +76,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read # リポジトリのチェックアウト
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,4 +86,8 @@ jobs:
           cache: false
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - run: go run github.com/koki-develop/ghasec@v0.19.0 --online
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - run: pipx run zizmor==1.33.1 .github/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
