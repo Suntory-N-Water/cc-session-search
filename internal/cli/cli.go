@@ -101,6 +101,10 @@ func version() string {
 
 // projectsDir はClaude Codeがセッションログを保存するディレクトリを返す。
 func projectsDir() (string, error) {
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return filepath.Join(dir, "projects"), nil
+	}
+
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("finding home directory: %w", err)

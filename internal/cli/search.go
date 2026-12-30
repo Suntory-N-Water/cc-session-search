@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Suntory-N-Water/cc-session-search/internal/session"
@@ -17,7 +18,7 @@ const defaultLimit = 20
 
 func runSearch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("search", flag.ContinueOnError)
-	project := flags.String("project", "", "only search this project (directory name, absolute path, or . for the current directory)")
+	project := flags.String("project", "", "only search this project (directory name or path, such as . for the current directory)")
 	limit := flags.Int("limit", defaultLimit, "maximum number of results")
 	tools := flags.Bool("tools", false, "also search tool inputs, such as executed commands")
 	subagents := flags.Bool("subagents", false, "also search subagent conversations")
@@ -33,10 +34,8 @@ func runSearch(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if *limit < 1 {
 		return fmt.Errorf("%w: --limit must be at least 1", errUsage)
 	}
-	if *project == "." {
-		if *project, err = filepath.Abs("."); err != nil {
-			return fmt.Errorf("resolving current directory: %w", err)
-		}
+	if *project, err = resolveProject(*project); err != nil {
+		return err
 	}
 
 	root, err := projectsDir()
@@ -69,6 +68,27 @@ func runSearch(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	}
 
 	return writeHits(stdout, result)
+}
+
+// resolveProject は--projectに渡されたパスを、ログに記録される実体の絶対パスに直す。
+// パスではないディレクトリ名は、そのまま返す。
+func resolveProject(project string) (string, error) {
+	isRelative := project == "." || project == ".." ||
+		strings.HasPrefix(project, "./") || strings.HasPrefix(project, "../")
+	if !isRelative && !filepath.IsAbs(project) {
+		return project, nil
+	}
+
+	path, err := filepath.Abs(project)
+	if err != nil {
+		return "", fmt.Errorf("resolving --project: %w", err)
+	}
+	// 削除済みのプロジェクトも検索できるよう、実体を調べられないときは元のパスを使う。
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved, nil
+	}
+
+	return path, nil
 }
 
 // writeHits は検索結果を、1件ずつ空行で区切って出力する。

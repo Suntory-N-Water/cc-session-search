@@ -99,6 +99,46 @@ func TestSearch_自動送信の文やツール出力があるとき_利用者と
 	assertIDs(t, got, []string{"agent", "tool", "reply", "command", "typed"})
 }
 
+func TestSearch_Claudeの作業中に利用者が発言したとき_その発言を返すこと(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeLog(
+		t,
+		root,
+		"s1.jsonl",
+		`{"type":"attachment","uuid":"queued","timestamp":"2026-12-01T10:00:00Z","attachment":{"type":"queued_command","prompt":"needle","origin":{"kind":"human"}}}`,
+		`{"type":"attachment","uuid":"notification","timestamp":"2026-12-01T10:00:01Z","attachment":{"type":"queued_command","prompt":"needle","origin":{"kind":"task-notification"}}}`,
+	)
+
+	got := searchIDs(t, root, session.SearchOptions{Terms: []string{"needle"}})
+
+	assertIDs(t, got, []string{"queued"})
+}
+
+func TestSearch_読めないディレクトリがあるとき_残りのログの発言とエラーを返すこと(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("rootは権限のないディレクトリも読めるため、条件を作れない")
+	}
+	root := t.TempDir()
+	writeLog(t, root, "s1.jsonl", userLine("readable", "10:00:00", "needle"))
+	if err := os.Mkdir(filepath.Join(root, "locked"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := session.Search(t.Context(), root, session.SearchOptions{Terms: []string{"needle"}, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(result.Hits) != 1 || result.Hits[0].ID != "readable" {
+		t.Errorf("Hits = %+v, want only %q", result.Hits, "readable")
+	}
+	if len(result.FileErrors) != 1 {
+		t.Errorf("FileErrors = %v, want one error", result.FileErrors)
+	}
+}
+
 func TestSearch_壊れた行と長い行があるとき_残りの行からも発言を返すこと(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

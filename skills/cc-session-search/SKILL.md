@@ -41,4 +41,4 @@ If there are too many results, add a term or narrow with `--project <directory n
 - When relying on a past conversation, tell the user when it took place and in which project.
 - If you searched without being asked and found nothing, do not mention the search.
 
-If the command is not found, run `~/go/bin/cc-session-search`.
+If the command is not found, run `~/.local/bin/cc-session-search`, or `~/go/bin/cc-session-search` if it was installed with `go install`.

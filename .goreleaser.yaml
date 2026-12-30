@@ -1,0 +1,26 @@
+version: 2
+
+project_name: cc-session-search
+
+builds:
+  - main: ./cmd/cc-session-search
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+
+# install.shがバージョンを調べずにダウンロードできるよう、ファイル名にバージョンを含めない。
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt

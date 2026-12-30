@@ -38,12 +38,12 @@ type Hit struct {
 type SearchResult struct {
 	Hits       []Hit   // 新しい順に、最大Limit件
 	Total      int     // Limitで絞る前の件数
-	FileErrors []error // 読めなかったファイルのエラー。ほかのファイルの検索は続ける
+	FileErrors []error // 読めなかったファイルとディレクトリのエラー。ほかのファイルの検索は続ける
 }
 
 // Search はroot以下のログから、条件に合う発言を新しい順に返す。
 func Search(ctx context.Context, root string, opts SearchOptions) (SearchResult, error) {
-	paths, err := listFiles(root, opts.IncludeSubagents, opts.ExcludeSessionID)
+	paths, skipped, err := listFiles(root, opts.IncludeSubagents, opts.ExcludeSessionID)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -79,7 +79,7 @@ func Search(ctx context.Context, root string, opts SearchOptions) (SearchResult,
 	return SearchResult{
 		Hits:       hits[:min(opts.Limit, len(hits))],
 		Total:      len(hits),
-		FileErrors: slices.DeleteFunc(errsByFile, func(err error) bool { return err == nil }),
+		FileErrors: append(skipped, slices.DeleteFunc(errsByFile, func(err error) bool { return err == nil })...),
 	}, nil
 }
 

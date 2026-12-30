@@ -50,6 +50,14 @@ type record struct {
 	Message struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	// Claudeの作業中に利用者が送った発言は、userレコードではなくattachmentに記録される。
+	Attachment struct {
+		Type   string          `json:"type"`
+		Prompt json.RawMessage `json:"prompt"`
+		Origin struct {
+			Kind string `json:"kind"`
+		} `json:"origin"`
+	} `json:"attachment"`
 }
 
 // block はmessage.contentが配列のときの1要素を表す。
@@ -73,7 +81,11 @@ func parseMessage(line []byte) (Message, bool) {
 		return Message{}, false
 	}
 
-	text, toolInput := parseContent(rec.Message.Content)
+	content := rec.Message.Content
+	if rec.Type == "attachment" {
+		content = rec.Attachment.Prompt
+	}
+	text, toolInput := parseContent(content)
 	if role == RoleUser {
 		text = expandSlashCommand(text)
 	}
@@ -112,6 +124,10 @@ func (r *record) role() (Role, bool) {
 		// サブエージェントのログでは、先頭のuserレコードが依頼文になる。
 		if r.IsSidechain && r.ParentUUID == "" {
 			return RoleAgentPrompt, true
+		}
+	case "attachment":
+		if r.Attachment.Type == "queued_command" && r.Attachment.Origin.Kind == "human" {
+			return RoleUser, true
 		}
 	}
 
