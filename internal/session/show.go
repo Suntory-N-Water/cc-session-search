@@ -22,12 +22,16 @@ type ShowOptions struct {
 
 // Show は指定した発言と、その前後の発言を古い順に返す。
 func Show(ctx context.Context, root string, opts ShowOptions) ([]Message, error) {
-	paths, err := listFiles(root, true, "")
+	paths, skipped, err := listFiles(root, true, "")
 	if err != nil {
 		return nil, err
 	}
 
 	path, err := findFile(ctx, paths, opts.ID)
+	if errors.Is(err, ErrNotFound) {
+		// 読めなかったディレクトリに発言がある可能性もあるため、エラーを一緒に返す。
+		return nil, errors.Join(append([]error{err}, skipped...)...)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -18,11 +18,22 @@ const (
 
 // listFiles はroot以下にあるJSONLのパスを返す。
 // excludeSessionIDが空でなければ、そのセッションのログを除く。
-func listFiles(root string, includeSubagents bool, excludeSessionID string) ([]string, error) {
-	paths := []string{}
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+// root以下に読めないディレクトリがあれば、そこだけを飛ばし、そのエラーをskippedで返す。
+func listFiles(root string, includeSubagents bool, excludeSessionID string) (paths []string, skipped []error, err error) {
+	// WalkDirはrootがシンボリックリンクのときにリンク先をたどらないため、先に実体のパスにする。
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing session logs: %w", err)
+	}
+
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			if path == root {
+				return err
+			}
+			// root以外でエラーが渡されるのは、ディレクトリの中身を読めなかったときだけ。
+			skipped = append(skipped, err)
+			return filepath.SkipDir
 		}
 
 		// 本体の会話は<セッションID>.jsonl、サブエージェントの会話は<セッションID>/subagents/にある。
@@ -42,10 +53,10 @@ func listFiles(root string, includeSubagents bool, excludeSessionID string) ([]s
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("listing session logs: %w", err)
+		return nil, nil, fmt.Errorf("listing session logs: %w", err)
 	}
 
-	return paths, nil
+	return paths, skipped, nil
 }
 
 // readLines はファイルを1行ずつ読み、visitに渡す。
