@@ -1,0 +1,8 @@
+/bin/
+
+*.test
+*.out
+
+/.claude/skills/
+
+.DS_Store

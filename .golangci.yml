@@ -1,0 +1,66 @@
+version: "2"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  # 標準で有効なerrcheck、govet、ineffassign、staticcheck、unusedに加えるもの
+  enable:
+    # 正しさ
+    - errorlint
+    - nilerr
+    - forcetypeassert
+    - exhaustive
+    # 読みやすさ
+    - gocritic
+    - revive
+    - whitespace
+    - misspell
+    - predeclared
+    - errname
+    - unconvert
+    # 複雑さ
+    - gocyclo
+    - nestif
+    - funlen
+    # セキュリティ
+    - gosec
+    - bidichk
+    # contextの扱い
+    - containedctx
+    - fatcontext
+    # テスト
+    - thelper
+    - usetesting
+    - paralleltest
+    # 新しい標準ライブラリの利用と、nolintの書き方
+    - modernize
+    - intrange
+    - nolintlint
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      exclude-functions:
+        # 画面への出力に失敗しても、できることがない
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    funlen:
+      lines: 80
+      statements: 50
+    gocyclo:
+      min-complexity: 13
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Suntory-N-Water/cc-session-search
