@@ -63,4 +63,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/Suntory-N-Water/cc-session-search
+        - github.com/suise-dev/cc-session-search

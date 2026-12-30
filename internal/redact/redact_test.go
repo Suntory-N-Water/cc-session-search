@@ -3,7 +3,7 @@ package redact_test
 import (
 	"testing"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/redact"
+	"github.com/suise-dev/cc-session-search/internal/redact"
 )
 
 func TestSecrets(t *testing.T) {

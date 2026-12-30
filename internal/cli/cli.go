@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/session"
+	"github.com/suise-dev/cc-session-search/internal/session"
 )
 
 const usage = `Search past Claude Code conversations.

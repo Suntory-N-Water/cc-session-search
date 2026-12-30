@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/redact"
+	"github.com/suise-dev/cc-session-search/internal/redact"
 )
 
 // ErrNotFound は指定したIDの発言がログにないことを表す。

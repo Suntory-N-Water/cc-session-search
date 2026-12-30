@@ -7,7 +7,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/Suntory-N-Water/cc-session-search/internal/session"
+	"github.com/suise-dev/cc-session-search/internal/session"
 )
 
 const defaultAround = 5
