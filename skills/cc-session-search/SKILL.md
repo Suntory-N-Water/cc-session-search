@@ -15,7 +15,7 @@ Look for earlier fixes and decisions so that a solved problem does not have to b
    cc-session-search search <term>...
    ```
 
-   This lists messages containing all of the terms, newest first. Every extra term narrows the results, so pick one or two: a distinctive part of the error message, a library name, or a feature name. Use the language the user writes in, because the conversations are in that language.
+   This lists messages containing all of the terms, grouped by session, newest first. Each session shows up to 3 messages, and `+N more` means there are others. Add `--per-session 20` to see them. To find what the user said, such as a request, preference, or complaint, add `--role user`. Every extra term narrows the results, so pick one or two: a distinctive part of the error message, a library name, or a feature name. Use the language the user writes in, because the conversations are in that language.
 
 2. Pass the `id` of a promising message to `show` and read the surrounding conversation. The search results are only excerpts, so always confirm the fix here.
 
@@ -29,7 +29,9 @@ Look for earlier fixes and decisions so that a solved problem does not have to b
 
 ## When nothing is found
 
-Try two or three more searches: use fewer terms, switch between languages (`エラー` and `error`), then rephrase. Add `--tools` to search by command or file name, and `--subagents` to search work delegated to subagents.
+If the output suggests another way to search, try that first. `With --tools` means the terms appear in executed commands or edits. `With one term at a time` means the terms appear in the same session but in separate messages, so search for the rarer term alone.
+
+Otherwise, try two or three more searches: use fewer terms, switch between languages (`エラー` and `error`), then rephrase. Add `--tools` to search by command or file name, and `--subagents` to search work delegated to subagents.
 
 If there is still nothing, conclude that it is not in the past conversations and continue with a normal investigation.
 

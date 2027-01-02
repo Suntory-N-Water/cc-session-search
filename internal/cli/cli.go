@@ -21,13 +21,14 @@ Usage:
   cc-session-search <command> [flags]
 
 Commands:
-  search <term>...   Find messages containing all terms, newest first
+  search <term>...   Find messages containing all terms, grouped by session, newest first
   show <id>          Show a message from the search results with its surrounding conversation
   version            Print the version
 
 Examples:
   cc-session-search search hydration error
   cc-session-search search --project my-app --limit 5 "build failed"
+  cc-session-search search --role user deploy
   cc-session-search show 01234567-89ab-cdef-0123-456789abcdef
 
 Strings that look like secrets are replaced with ***.
