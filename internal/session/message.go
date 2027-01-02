@@ -30,6 +30,8 @@ type Message struct {
 	Time      time.Time `json:"time"`
 	Role      Role      `json:"role"`
 	Text      string    `json:"text"`
+
+	parentID string // 直前のレコードのID。利用者が入力欄から送った発言にだけ設定する
 }
 
 // record はJSONLの1行のうち、発言を取り出すのに使う項目を表す。
@@ -98,14 +100,19 @@ func parseMessage(line []byte) (Message, bool) {
 		return Message{}, false
 	}
 
-	return Message{
+	msg := Message{
 		ID:        rec.UUID,
 		SessionID: rec.SessionID,
 		Project:   rec.CWD,
 		Time:      rec.Timestamp,
 		Role:      role,
 		Text:      text,
-	}, true
+	}
+	if rec.Type == "user" && role == RoleUser {
+		msg.parentID = rec.ParentUUID
+	}
+
+	return msg, true
 }
 
 // role は発言の種類を返す。自動で送られた文など、発言として扱わないレコードではfalseを返す。

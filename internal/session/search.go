@@ -3,6 +3,7 @@ package session
 import (
 	"cmp"
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -14,11 +15,33 @@ import (
 // snippetRadius は一致箇所の前後に表示する文字数。
 const snippetRadius = 60
 
+// ownSearchPattern はこのCLIで検索しただけのツールの入力に一致する。
+// 検索した語を必ず含むため、除かないと、過去の作業ではなく過去の検索が見つかる。
+// 「;」「&&」「||」や改行でほかのコマンドも実行しているときは、作業の記録として残す。
+// 出力を絞り込むだけの「2>&1」と「|」は、検索の一部とみなす。
+// commandの値が終わったことは、次の項目の「項目名: 」か末尾で判断する。
+var ownSearchPattern = regexp.MustCompile(
+	`^(?:Bash\ncommand: (?:time )?(?:\S*/)?cc-session-search search\b(?:[^;&|\n]|>&\d|\|[^;&|\n])*(?:\n\w+: |$)` +
+		`|Skill\n(?s:.*\n)?skill: (?:\S+:)?cc-session-search$)`,
+)
+
+// Speaker は発言した人を表す。
+type Speaker string
+
+// 検索対象にする発言者。
+const (
+	SpeakerAny    Speaker = ""
+	SpeakerUser   Speaker = "user"   // 利用者が入力した発言だけ
+	SpeakerClaude Speaker = "claude" // 利用者の発言以外。ツールの入力とサブエージェントへの依頼文も含む
+)
+
 // SearchOptions は検索の条件を表す。
 type SearchOptions struct {
 	Terms            []string // すべてを含む発言を探す。大文字と小文字は区別しない
 	Project          string   // 空なら全プロジェクトを検索する
-	Limit            int
+	Speaker          Speaker
+	Limit            int // 返す会話の数
+	PerSession       int // 1つの会話につき返す発言の数
 	IncludeTools     bool
 	IncludeSubagents bool
 	ExcludeSessionID string // 検索を実行している会話のセッションID
@@ -32,13 +55,24 @@ type Hit struct {
 	Time      time.Time `json:"time"`
 	Role      Role      `json:"role"`
 	Snippet   string    `json:"snippet"`
+
+	parentID string
+}
+
+// Group は1つの会話の中で、検索に一致した発言を表す。
+type Group struct {
+	SessionID string `json:"session_id"`
+	Total     int    `json:"total"` // PerSessionで絞る前の件数
+	Hits      []Hit  `json:"hits"`  // 新しい順に、最大PerSession件
 }
 
 // SearchResult は検索の結果を表す。
 type SearchResult struct {
-	Hits       []Hit   // 新しい順に、最大Limit件
-	Total      int     // Limitで絞る前の件数
-	FileErrors []error // 読めなかったファイルとディレクトリのエラー。ほかのファイルの検索は続ける
+	Sessions      []Group      // 一致した発言が新しい順に、最大Limit件
+	TotalSessions int          // Limitで絞る前の会話の数
+	TotalHits     int          // LimitとPerSessionで絞る前の発言の数
+	Alternatives  Alternatives // 0件のときだけ設定する
+	FileErrors    []error      // 読めなかったファイルとディレクトリのエラー。ほかのファイルの検索は続ける
 }
 
 // Search はroot以下のログから、条件に合う発言を新しい順に返す。
@@ -76,16 +110,74 @@ func Search(ctx context.Context, root string, opts SearchOptions) (SearchResult,
 		return cmp.Or(b.Time.Compare(a.Time), cmp.Compare(a.ID, b.ID))
 	})
 
+	hits = dropResent(hits)
+	sessions := groupBySession(hits, opts.PerSession)
+
+	var alternatives Alternatives
+	if len(hits) == 0 {
+		alternatives = findAlternatives(ctx, paths, opts, terms)
+		if err := ctx.Err(); err != nil {
+			return SearchResult{}, err
+		}
+	}
+
 	return SearchResult{
-		Hits:       hits[:min(opts.Limit, len(hits))],
-		Total:      len(hits),
-		FileErrors: append(skipped, slices.DeleteFunc(errsByFile, func(err error) bool { return err == nil })...),
+		Sessions:      sessions[:min(opts.Limit, len(sessions))],
+		TotalSessions: len(sessions),
+		TotalHits:     len(hits),
+		Alternatives:  alternatives,
+		FileErrors:    append(skipped, slices.DeleteFunc(errsByFile, func(err error) bool { return err == nil })...),
 	}, nil
+}
+
+// dropResent は新しい順に並んだ発言から、利用者が後で編集して送り直した発言を除く。
+// 送り直した発言は、編集前の発言と同じ親を持つ。
+// 送り直した発言が検索に一致しなかったときは、編集前の発言を残す。
+func dropResent(hits []Hit) []Hit {
+	type position struct{ sessionID, parentID string }
+	seen := map[position]bool{}
+
+	return slices.DeleteFunc(hits, func(hit Hit) bool {
+		if hit.parentID == "" {
+			return false
+		}
+		pos := position{hit.SessionID, hit.parentID}
+		isResent := seen[pos]
+		seen[pos] = true
+		return isResent
+	})
+}
+
+// groupBySession は新しい順に並んだ発言を会話ごとにまとめ、会話ごとに新しいperSession件だけを残す。
+func groupBySession(hits []Hit, perSession int) []Group {
+	sessions := []Group{}
+	indexes := map[string]int{}
+	for _, hit := range hits {
+		i, ok := indexes[hit.SessionID]
+		if !ok {
+			i = len(sessions)
+			indexes[hit.SessionID] = i
+			sessions = append(sessions, Group{SessionID: hit.SessionID})
+		}
+
+		sessions[i].Total++
+		if len(sessions[i].Hits) < perSession {
+			sessions[i].Hits = append(sessions[i].Hits, hit)
+		}
+	}
+
+	return sessions
 }
 
 // accepts は発言が検索対象に含まれるかを返す。
 func (o SearchOptions) accepts(msg Message) bool {
 	if msg.Role == RoleTool && !o.IncludeTools {
+		return false
+	}
+	if msg.Role == RoleTool && ownSearchPattern.MatchString(msg.Text) {
+		return false
+	}
+	if o.Speaker != SpeakerAny && (o.Speaker == SpeakerUser) != (msg.Role == RoleUser) {
 		return false
 	}
 
@@ -121,6 +213,7 @@ func match(msg Message, terms []string) (Hit, bool) {
 		Time:      msg.Time,
 		Role:      msg.Role,
 		Snippet:   snippet(text, lower, terms),
+		parentID:  msg.parentID,
 	}, true
 }
 
